@@ -82,7 +82,11 @@ function drop(k){bag.splice(k,1);draw()}
 function ready(){
 const ok=bag.length&&$("name").value.trim()&&$("phone").value.trim()&&$("addr").value.trim();
 $("msg").textContent=ok?"":"Add an item and fill in your name, mobile and address.";return ok}
-$("wa").hidden=true;
+$("wa").textContent="Order on WhatsApp";
+$("wa").onclick=()=>{if(!ready())return;
+if(/X/.test(WHATSAPP)){$("msg").textContent="Store setup: add your WhatsApp number in the code.";return}
+const t=`New AARVIKA order\n${bag.map(x=>`- ${PRODUCTS[x.i][0]} (${x.size}) ${rs(PRODUCTS[x.i][1])}`).join("\n")}\nTotal: ${rs(total())}\nName: ${$("name").value}\nMobile: ${$("phone").value}\nAddress: ${$("addr").value}`;
+window.open("https://wa.me/"+WHATSAPP+"?text="+encodeURIComponent(t),"_blank")};
 $("pay").textContent="Place order";
 $("pay").onclick=async()=>{
 if(SHOP){if(!bag.length){$("msg").textContent="Add an item first.";return}
