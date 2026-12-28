@@ -27,6 +27,14 @@ input,textarea{width:100%}.p select{display:block;width:calc(100% - 16px);margin
 .row button{background:none;color:var(--ink);border:0;padding:0;text-decoration:underline}
 .wa,.pay{width:100%;margin-top:8px}.wa{background:none;color:var(--ink)}
 footer{text-align:center;padding:32px;border-top:1px solid var(--line)}
+.p .swatch,.p h3{cursor:pointer}
+dialog{width:min(520px,100%);max-height:92vh;padding:0;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#0009}
+.slides{display:flex;overflow-x:auto;scroll-snap-type:x mandatory}
+.slides>*{flex:0 0 85%;aspect-ratio:2/3;max-height:55vh;object-fit:cover;scroll-snap-align:start;margin-right:2px}
+.info{padding:16px}.sizes{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.sizes button{background:none;color:var(--ink);min-width:48px}
+.sizes button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 </style></head><body>
 <header><span class="logo">AARVIKA</span><a class="btn" href="#bag">Bag (<span id="count">0</span>)</a></header>
 <nav id="nav"></nav>
@@ -43,6 +51,7 @@ footer{text-align:center;padding:32px;border-top:1px solid var(--line)}
 <button class="pay" id="pay">Pay with Cashfree</button>
 </section>
 </main>
+<dialog id="view"></dialog>
 <footer>© AARVIKA</footer>
 <script>
 // ===== EDIT THESE =====
@@ -66,7 +75,7 @@ function draw(){
 $("count").textContent=bag.length;
 $("items").innerHTML=bag.length?bag.map((x,k)=>`<div class="row"><span>${PRODUCTS[x.i][0]} (${x.size}) – ${rs(PRODUCTS[x.i][1])}</span><button onclick="drop(${k})">Remove</button></div>`).join(""):"<p>Your bag is empty. Add a style above.</p>";
 $("total").textContent="Total: "+rs(total());$("msg").textContent=""}
-function add(i){bag.push({i,size:$("s"+i).value});draw()}
+function add(i){const c=$("c"+i);if(!c.value)return;bag.push({i,size:$("s"+i).value+", "+c.value});draw()}
 function drop(k){bag.splice(k,1);draw()}
 function ready(){
 const ok=bag.length&&$("name").value.trim()&&$("phone").value.trim()&&$("addr").value.trim();
@@ -79,6 +88,24 @@ $("pay").onclick=()=>{if(!ready())return;
 if(!CASHFREE){$("msg").textContent="Online payment isn’t set up yet. Please order on WhatsApp.";return}
 $("msg").textContent="On the payment page, enter "+rs(total())+".";save("Cashfree");window.open(CASHFREE,"_blank")};
 draw();
+// Available colours per product, in PRODUCTS order. Remove a colour when it sells out; [] means sold out.
+const COLOURS=[["Pink","Maroon"],["Teal","Blue"],["Rust","Yellow"],["Purple","Lavender"],["Green","Olive"],["Mustard","Gold"]];
+document.querySelectorAll(".p").forEach((el,i)=>{const c=COLOURS[i]||[],sel=document.createElement("select");
+sel.id="c"+i;sel.setAttribute("aria-label","Colour");
+sel.innerHTML=c.length?c.map(x=>`<option>${x}</option>`).join(""):'<option value="">Sold out</option>';
+const b=el.querySelector("button");el.insertBefore(sel,b);if(!c.length){b.disabled=true;b.textContent="Sold out"}});
+// Photos and videos per product, in PRODUCTS order. Example: ["kurta1.jpg","kurta2.jpg","kurta.mp4"]
+const MEDIA=[[],[],[],[],[],[]];
+function show(i){const p=PRODUCTS[i],m=MEDIA[i]||[],v=$("view");
+const slides=m.length?m.map(f=>/\.(mp4|webm)$/i.test(f)?`<video src="${f}" controls muted playsinline></video>`:`<img src="${f}" alt="${p[0]}">`).join("")
+:[45,0,135].map(a=>`<div style="background:repeating-linear-gradient(${a}deg,${p[2]} 0 14px,${p[3]} 14px 17px)"></div>`).join("");
+v.innerHTML=`<div class="slides">${slides}</div><div class="info"><h2>${p[0]}</h2><p>${rs(p[1])} · Swipe for more</p><div class="sizes">${[...$("s"+i).options].map(o=>`<button aria-pressed="${o.value===$("s"+i).value}">${o.value}</button>`).join("")}</div><div class="sizes cols">${(COLOURS[i]||[]).map(x=>`<button aria-pressed="${x===$("c"+i).value}">${x}</button>`).join("")}</div><button id="vadd" ${$("c"+i).value?"":"disabled"}>${$("c"+i).value?"Add to bag":"Sold out"}</button> <button id="vclose">Close</button></div>`;
+v.querySelector(".sizes").onclick=e=>{const b=e.target.closest("button");if(!b)return;$("s"+i).value=b.textContent;
+for(const x of b.parentNode.children)x.setAttribute("aria-pressed",x===b)};
+v.querySelector(".cols").onclick=e=>{const b=e.target.closest("button");if(!b)return;$("c"+i).value=b.textContent;
+for(const x of b.parentNode.children)x.setAttribute("aria-pressed",x===b)};
+$("vadd").onclick=()=>{add(i);v.close()};$("vclose").onclick=()=>v.close();v.onclose=()=>v.innerHTML="";v.showModal()}
+document.querySelectorAll(".p").forEach((el,i)=>el.querySelectorAll(".swatch,h3").forEach(t=>t.onclick=()=>show(i)));
 $("nav").innerHTML=["All","Kurta","Saree","Dress","Set","Suit","Dupatta"].map((c,i)=>`<button aria-pressed="${!i}">${c}</button>`).join("");
 $("nav").onclick=e=>{const b=e.target.closest("button");if(!b)return;
 for(const x of $("nav").children)x.setAttribute("aria-pressed",x===b);
