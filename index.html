@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AARVIKA – Women’s Clothing</title>
+<meta name="claude:search" content="AARVIKA women’s clothing store. Browse kurtas, sarees, dresses and co-ord sets, add them to a bag, order on WhatsApp or pay with Cashfree.">
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Mukta:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fbf7f8;--card:#fff;--ink:#2a1620;--rani:#9d174d;--on:#fff;--line:#e8d5dd;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#1d1016;--card:#2a1820;--ink:#f8ebf0;--rani:#f17aa8;--on:#2a0f1b;--line:#4a2d39;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#1d1016;--card:#2a1820;--ink:#f8ebf0;--rani:#f17aa8;--on:#2a0f1b;--line:#4a2d39;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Mukta,sans-serif}
+main,header,footer{max-width:900px;margin:auto;padding:16px}
+h1,h2,h3,.logo{font-family:Marcellus,serif;font-weight:400;margin:0}
+header{display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:24px;letter-spacing:.12em}
+.hero{background:var(--rani);color:var(--on);border-radius:200px 200px 8px 8px;text-align:center;padding:72px 20px 36px}
+h1{font-size:clamp(30px,8vw,52px);line-height:1.15}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin:14px 0 32px}
+.p{background:var(--card);border:1px solid var(--line);border-radius:100px 100px 8px 8px;padding:10px;text-align:center}
+.swatch{aspect-ratio:3/4;border-radius:90px 90px 4px 4px;margin-bottom:8px}
+button,.btn{font:600 15px Mukta,sans-serif;background:var(--rani);color:var(--on);border:0;border-radius:6px;padding:10px 14px;cursor:pointer;text-decoration:none;display:inline-block}
+select,input,textarea{font:inherit;width:100%;padding:8px;margin:4px 0;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px}
+#bag{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0}
+.row button{background:none;color:var(--rani);padding:4px}
+.wa{background:#0b6e4f;color:#fff;width:100%;margin:8px 0}.pay{width:100%}
+#msg{color:var(--rani);font-weight:600}
+</style></head><body>
+<header><span class="logo">AARVIKA</span><a class="btn" href="#bag">Bag (<span id="count">0</span>)</a></header>
+<main>
+<section class="hero"><h1>Everyday grace, stitched for you</h1><p>Kurtas, sarees, dresses and co-ord sets for women</p></section>
+<h2 style="margin-top:28px">Shop the collection</h2>
+<div class="grid" id="grid"></div>
+<section id="bag"><h2>Your bag</h2><div id="items"></div><h3 id="total"></h3>
+<input id="name" placeholder="Your name" autocomplete="name">
+<input id="phone" placeholder="Mobile number" inputmode="tel" autocomplete="tel">
+<textarea id="addr" placeholder="Delivery address with PIN code" autocomplete="street-address"></textarea>
+<p id="msg" role="status"></p>
+<button class="wa" id="wa">Order on WhatsApp</button>
+<button class="pay" id="pay">Pay with Cashfree</button>
+</section>
+</main>
+<footer>© AARVIKA</footer>
+<script>
+// ===== EDIT THESE =====
+const WHATSAPP="91XXXXXXXXXX"; // your number with 91, no + or spaces
+const CASHFREE=""; // paste your Cashfree Payment Form link
+const PRODUCTS=[ // name, price in ₹, two colours
+["Anarkali kurta",1299,"#9d174d","#e8a0b8"],
+["Cotton saree",1899,"#1e5f74","#9fd0c7"],
+["Floral dress",1499,"#c2562f","#f3c178"],
+["Co-ord set",1699,"#4b3b8f","#b9a9e6"],
+["Palazzo suit",2199,"#2f6b3a","#c8d98b"],
+["Silk dupatta",699,"#a8741a","#f2d888"]];
+// ======================
+const $=id=>document.getElementById(id),bag=[],rs=n=>"₹"+n.toLocaleString("en-IN");
+$("grid").innerHTML=PRODUCTS.map((p,i)=>`<article class="p"><div class="swatch" style="background:repeating-linear-gradient(45deg,${p[2]} 0 14px,${p[3]} 14px 17px)"></div><h3>${p[0]}</h3><div>${rs(p[1])}</div><select id="s${i}" aria-label="Size">${(/saree|dupatta/.test(p[0])?["Free size"]:["S","M","L","XL","XXL"]).map(s=>`<option>${s}</option>`).join("")}</select><button onclick="add(${i})">Add to bag</button></article>`).join("");
+const total=()=>bag.reduce((t,x)=>t+PRODUCTS[x.i][1],0);
+function draw(){
+$("count").textContent=bag.length;
+$("items").innerHTML=bag.length?bag.map((x,k)=>`<div class="row"><span>${PRODUCTS[x.i][0]} (${x.size}) – ${rs(PRODUCTS[x.i][1])}</span><button onclick="drop(${k})">Remove</button></div>`).join(""):"<p>Your bag is empty. Add a style above.</p>";
+$("total").textContent="Total: "+rs(total());$("msg").textContent=""}
+function add(i){bag.push({i,size:$("s"+i).value});draw()}
+function drop(k){bag.splice(k,1);draw()}
+function ready(){
+const ok=bag.length&&$("name").value.trim()&&$("phone").value.trim()&&$("addr").value.trim();
+$("msg").textContent=ok?"":"Add an item and fill in your name, mobile and address.";return ok}
+$("wa").onclick=()=>{if(!ready())return;
+const t=`New AARVIKA order\n${bag.map(x=>`- ${PRODUCTS[x.i][0]} (${x.size}) ${rs(PRODUCTS[x.i][1])}`).join("\n")}\nTotal: ${rs(total())}\nName: ${$("name").value}\nMobile: ${$("phone").value}\nAddress: ${$("addr").value}`;
+if(/X/.test(WHATSAPP)){$("msg").textContent="Store setup: add your WhatsApp number in the code.";return}
+window.open(`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(t)}`,"_blank")};
+$("pay").onclick=()=>{if(!ready())return;
+if(!CASHFREE){$("msg").textContent="Online payment isn’t set up yet. Please order on WhatsApp.";return}
+$("msg").textContent="On the payment page, enter "+rs(total())+".";window.open(CASHFREE,"_blank")};
+draw();
+</script></body></html>
