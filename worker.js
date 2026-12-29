@@ -1,4 +1,4 @@
-const API='2025-07', CF_VER='2025-01-01';
+const API='2026-10', CF_VER='2025-01-01';
 const json=(d,s=200)=>Response.json(d,{status:s});
 const cfBase=e=>e.CASHFREE_ENV==='production'?'https://api.cashfree.com/pg':'https://sandbox.cashfree.com/pg';
 
@@ -74,6 +74,19 @@ async function webhook(req,e){
   else if(id) await confirm(e,id);
   return json({ok:true});
 }
+// Suggestions only: nothing is written back to Shopify.
+async function analyse(e,handle){
+  const p=(await products(e)).find(p=>p.handle===handle), src=p?.images.nodes[0]?.url;
+  if(!src) return 'This product has no photo.';
+  const r=await fetch(src+(src.includes('?')?'&':'?')+'width=768');
+  const bytes=new Uint8Array(await r.arrayBuffer());
+  let bin='';for(let i=0;i<bytes.length;i+=32768)bin+=String.fromCharCode(...bytes.subarray(i,i+32768));
+  const out=await e.AI.run('@cf/qwen/qwen3.8-27b',{messages:[{role:'user',content:[
+    {type:'text',text:'This is a women\'s clothing product photo. Reply briefly with: garment type; main colour; other colours; size, ONLY if a size label or size chart is readable in the image, otherwise "not visible". Never guess size from how the garment looks.'},
+    {type:'image_url',image_url:{url:`data:${r.headers.get('content-type')};base64,${btoa(bin)}`}}]}]});
+  const listed=[...new Set(p.variants.nodes.flatMap(v=>v.selectedOptions.map(o=>o.name+': '+o.value)))].join(', ');
+  return (out.choices?.[0]?.message?.content||out.response||'No result')+'\n\nListed in Shopify: '+listed;
+}
 // Google login is handled by Cloudflare Access; the Worker verifies its signed token.
 async function isAdmin(req,e){
   try{
@@ -88,11 +101,12 @@ async function isAdmin(req,e){
 }
 const ADMIN=`<!doctype html><meta name=viewport content="width=device-width"><title>AARVIKA admin</title>
 <style>body{font:15px sans-serif;background:#FBF7EF;padding:16px}input,select,button{width:100%;padding:10px;margin:4px 0;box-sizing:border-box}article{border-bottom:1px solid #ccb;padding:10px 0}</style>
-<h2>WhatsApp payment link</h2><form id=f><select id=v></select><input id=q type=number value=1 min=1 max=10><input name=name placeholder=Name required><input name=phone placeholder=Phone required><input name=address placeholder=Address required><input name=city placeholder=City required><input name=pin placeholder="PIN code" required><button>Create link</button></form><p id=out></p><h2>Orders</h2><div id=list></div>
+<h2>WhatsApp payment link</h2><form id=f><select id=v></select><input id=q type=number value=1 min=1 max=10><input name=name placeholder=Name required><input name=phone placeholder=Phone required><input name=address placeholder=Address required><input name=city placeholder=City required><input name=pin placeholder="PIN code" required><button>Create link</button></form><p id=out></p><h2>AI colour and size check</h2><select id=ap></select><button id=ab>Analyse photo</button><pre id=ar style="white-space:pre-wrap"></pre><h2>Orders</h2><div id=list></div>
 <script>
 const el=(t,x)=>Object.assign(document.createElement(t),{textContent:x});
 const post=(u,b)=>fetch(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json());
-fetch('/api/products').then(r=>r.json()).then(ps=>ps.forEach(p=>p.variants.nodes.forEach(x=>v.add(new Option(p.title+' / '+x.selectedOptions.map(o=>o.value).join(' / ')+' ₹'+x.price.amount+(x.availableForSale?'':' (sold out)'),x.id)))));
+fetch('/api/products').then(r=>r.json()).then(ps=>ps.forEach(p=>ap.add(new Option(p.title,p.handle))||p.variants.nodes.forEach(x=>v.add(new Option(p.title+' / '+x.selectedOptions.map(o=>o.value).join(' / ')+' ₹'+x.price.amount+(x.availableForSale?'':' (sold out)'),x.id)))));
+ab.onclick=async()=>{ar.textContent='Analysing…';const r=await post('/admin/api/analyse',{handle:ap.value});ar.textContent=r.error||r.text};
 f.onsubmit=async ev=>{ev.preventDefault();const c=Object.fromEntries(new FormData(f));const r=await post('/admin/api/link',{items:[{id:v.value,qty:+q.value}],customer:c});out.textContent=r.error||r.url;
 if(r.url){const a=el('a','Send on WhatsApp');a.href='https://wa.me/91'+r.phone+'?text='+encodeURIComponent('Your AARVIKA order is available. Pay ₹'+r.amount+' securely: '+r.url);out.append(document.createElement('br'),a)}load()};
 async function load(){const rows=await(await fetch('/admin/api/orders')).json();list.replaceChildren(...rows.map(o=>{const c=JSON.parse(o.customer),a=el('article',[o.id,o.channel,'₹'+o.amount,o.status,o.shopify||'',c.name,c.phone,c.address,c.city,c.pin,JSON.parse(o.items).map(i=>i.qty+'× '+i.name).join(', ')].join(' | '));
@@ -117,6 +131,7 @@ export default{async fetch(req,env){
       if(path==='/admin/api/orders') return json((await env.DB.prepare('SELECT * FROM orders ORDER BY created DESC LIMIT 100').all()).results);
       if(!post||req.headers.get('origin')!==url.origin) return json({error:'Forbidden'},403);
       const b=await req.json();
+      if(path==='/admin/api/analyse') return json({text:await analyse(env,b.handle)});
       if(path==='/admin/api/check'){
         await env.DB.prepare("UPDATE orders SET status='PENDING' WHERE id=? AND status='SYNC_FAILED'").bind(b.id).run();
         return json({status:await confirm(env,b.id)});
