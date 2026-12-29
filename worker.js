@@ -48,7 +48,7 @@ async function confirm(e,id){
   try{
     const c=JSON.parse(o.customer), money={shopMoney:{amount:o.amount,currencyCode:'INR'}};
     const d=await admin(e,`mutation($order:OrderCreateOrderInput!,$options:OrderCreateOptionsInput){orderCreate(order:$order,options:$options){order{name} userErrors{message}}}`,{
-      order:{currency:'INR',financialStatus:'PAID',tags:['AARVIKA',o.channel],note:`Cashfree ${id}`,phone:'+91'+c.phone,
+      order:{currency:'INR',financialStatus:'PAID',tags:['AARVIKA',o.channel],note:`Cashfree ${id}`,phone:'+91'+c.phone,email:c.email||undefined,
         lineItems:JSON.parse(o.items).map(l=>({variantId:l.id,quantity:l.qty})),
         shippingAddress:{firstName:c.name,address1:c.address,city:c.city,zip:c.pin,countryCode:'IN',phone:'+91'+c.phone},
         transactions:[{kind:'SALE',status:'SUCCESS',gateway:'Cashfree',amountSet:money}]},
@@ -109,7 +109,7 @@ fetch('/api/products').then(r=>r.json()).then(ps=>ps.forEach(p=>ap.add(new Optio
 ab.onclick=async()=>{ar.textContent='Analysing…';const r=await post('/admin/api/analyse',{handle:ap.value});ar.textContent=r.error||r.text};
 f.onsubmit=async ev=>{ev.preventDefault();const c=Object.fromEntries(new FormData(f));const r=await post('/admin/api/link',{items:[{id:v.value,qty:+q.value}],customer:c});out.textContent=r.error||r.url;
 if(r.url){const a=el('a','Send on WhatsApp');a.href='https://wa.me/91'+r.phone+'?text='+encodeURIComponent('Your AARVIKA order is available. Pay ₹'+r.amount+' securely: '+r.url);out.append(document.createElement('br'),a)}load()};
-async function load(){const rows=await(await fetch('/admin/api/orders')).json();list.replaceChildren(...rows.map(o=>{const c=JSON.parse(o.customer),a=el('article',[o.id,o.channel,'₹'+o.amount,o.status,o.shopify||'',c.name,c.phone,c.address,c.city,c.pin,JSON.parse(o.items).map(i=>i.qty+'× '+i.name).join(', ')].join(' | '));
+async function load(){const rows=await(await fetch('/admin/api/orders')).json();list.replaceChildren(...rows.map(o=>{const c=JSON.parse(o.customer),a=el('article',[o.id,o.channel,'₹'+o.amount,o.status,o.shopify||'',c.name,c.phone,c.email||'',c.address,c.city,c.pin,JSON.parse(o.items).map(i=>i.qty+'× '+i.name).join(', ')].join(' | '));
 if(o.status!=='PAID'&&o.status!=='REFUNDED'){const b=el('button',o.status==='SYNC_FAILED'?'Retry (first check Shopify for a duplicate)':'Check payment');b.onclick=async()=>{await post('/admin/api/check',{id:o.id});load()};a.append(b)}return a}))}
 load();
 </script>`;
@@ -120,7 +120,7 @@ export default{async fetch(req,env){
     if(path==='/api/products') return json(await products(env));
     if(path==='/api/checkout'&&post){
       const {items,customer}=await req.json(), o=await createOrder(env,'website',items,customer);
-      const s=await cashfree(env,'/orders',{order_id:o.id,order_amount:o.amount,order_currency:'INR',customer_details:{customer_id:o.phone,customer_phone:o.phone,customer_name:customer.name},order_meta:{return_url:`${url.origin}/#order/${o.id}`,notify_url:`${url.origin}/api/webhook`}});
+      const s=await cashfree(env,'/orders',{order_id:o.id,order_amount:o.amount,order_currency:'INR',customer_details:{customer_id:o.phone,customer_phone:o.phone,customer_name:customer.name,customer_email:customer.email},order_meta:{return_url:`${url.origin}/#order/${o.id}`,notify_url:`${url.origin}/api/webhook`}});
       return json({session:s.payment_session_id,mode:env.CASHFREE_ENV==='production'?'production':'sandbox'});
     }
     if(path==='/api/status') return json({status:await confirm(env,url.searchParams.get('id'))});
