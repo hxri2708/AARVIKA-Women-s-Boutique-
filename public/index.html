@@ -45,14 +45,16 @@ dialog::backdrop{background:#0009}
 <section id="bag"><h2>Your bag</h2><div id="items"></div><h3 id="total"></h3>
 <input id="name" placeholder="Your name" autocomplete="name">
 <input id="phone" placeholder="Mobile number" inputmode="tel" autocomplete="tel">
+<input id="email" type="email" placeholder="Email address" autocomplete="email">
 <textarea id="addr" placeholder="Delivery address with PIN code" autocomplete="street-address"></textarea>
 <p id="msg" role="status"></p>
 <button class="wa" id="wa">Order on WhatsApp</button>
+<a class="btn" id="upi" hidden style="display:none;text-align:center;margin-top:8px">Pay with Cashfree</a>
 <button class="pay" id="pay">Place order</button>
 </section>
 </main>
 <dialog id="view"></dialog>
-<footer>© AARVIKA</footer>
+<footer>© AARVIKA<br><a href="mailto:harihari23478@gmail.com" style="color:inherit">harihari23478@gmail.com</a></footer>
 <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
 <script>
 // ===== EDIT THESE =====
@@ -64,7 +66,9 @@ const PRODUCTS=[ // name, price in ₹, two colours
 ["Co-ord set",1699,"#4b3b8f","#b9a9e6"],
 ["Palazzo suit",2199,"#2f6b3a","#c8d98b"],
 ["Silk dupatta",699,"#a8741a","#f2d888"]];
-const SHOP=""; // your Shopify address, e.g. "your-store.myshopify.com"
+const LAUNCHED=false; // change to true when your Shopify store is live
+const CASHFREE_LINK=""; // your Cashfree Payment Form link (https://...)
+const SHOP="eefuat-zu.myshopify.com"; // your Shopify address, e.g. "your-store.myshopify.com"
 const TOKEN=""; // Storefront API PUBLIC access token only
 const VARIANTS={ // "Product, Size, Colour": "Shopify variant ID"
 // "Anarkali kurta, M, Pink": "1234567890",
@@ -72,20 +76,23 @@ const VARIANTS={ // "Product, Size, Colour": "Shopify variant ID"
 // ======================
 const $=id=>document.getElementById(id),bag=[],rs=n=>"₹"+n.toLocaleString("en-IN");
 $("grid").innerHTML=PRODUCTS.map((p,i)=>`<article class="p"><div class="swatch" style="background:repeating-linear-gradient(45deg,${p[2]} 0 14px,${p[3]} 14px 17px)"></div><h3>${p[0]}</h3><div>${rs(p[1])}</div><select id="s${i}" aria-label="Size">${(/saree|dupatta/.test(p[0])?["Free size"]:["S","M","L","XL","XXL"]).map(s=>`<option>${s}</option>`).join("")}</select><button onclick="add(${i})">Add to bag</button></article>`).join("");
+const photo=i=>{const f=(typeof MEDIA!=="undefined"&&MEDIA[i]||[]).find(x=>!/\.(mp4|webm)$/i.test(x));return f?new URL(f,location.href).href:""};
 const total=()=>bag.reduce((t,x)=>t+PRODUCTS[x.i][1],0);
 function draw(){
 $("count").textContent=bag.length;
-$("items").innerHTML=bag.length?bag.map((x,k)=>`<div class="row"><span>${PRODUCTS[x.i][0]} (${x.size}) – ${rs(PRODUCTS[x.i][1])}</span><button onclick="drop(${k})">Remove</button></div>`).join(""):"<p>Your bag is empty. Add a style above.</p>";
-$("total").textContent="Total: "+rs(total());$("msg").textContent=""}
+$("items").innerHTML=bag.length?bag.map((x,k)=>`<div class="row">${photo(x.i)?`<img src="${photo(x.i)}" alt="" width="48" height="64" style="object-fit:cover">`:""}<span style="flex:1">${PRODUCTS[x.i][0]} (${x.size}) – ${rs(PRODUCTS[x.i][1])}</span><button onclick="drop(${k})">Remove</button></div>`).join(""):"<p>Your bag is empty. Add a style above.</p>";
+$("total").textContent="Total: "+rs(total());upi();$("msg").textContent=""}
+function upi(){const a=$("upi"),on=CASHFREE_LINK&&bag.length>0;a.style.display=on?"block":"none";a.hidden=!on;
+if(on){a.href=CASHFREE_LINK;a.target="_blank";a.textContent="Pay "+rs(total())+" with Cashfree"}}
 function add(i){const c=$("c"+i);if(!c.value)return;bag.push({i,size:$("s"+i).value+", "+c.value});draw()}
 function drop(k){bag.splice(k,1);draw()}
 function ready(){
-const ok=bag.length&&$("name").value.trim()&&$("phone").value.trim()&&$("addr").value.trim();
-$("msg").textContent=ok?"":"Add an item and fill in your name, mobile and address.";return ok}
+const ok=bag.length&&$("name").value.trim()&&$("phone").value.trim()&&$("addr").value.trim()&&/^\S+@\S+\.\S+$/.test($("email").value.trim());
+$("msg").textContent=ok?"":"Add an item and fill in your name, mobile, email and address.";return ok}
 $("wa").textContent="Order on WhatsApp";
 $("wa").onclick=()=>{if(!ready())return;
 if(/X/.test(WHATSAPP)){$("msg").textContent="Store setup: add your WhatsApp number in the code.";return}
-const t=`New AARVIKA order\n${bag.map(x=>`- ${PRODUCTS[x.i][0]} (${x.size}) ${rs(PRODUCTS[x.i][1])}`).join("\n")}\nTotal: ${rs(total())}\nName: ${$("name").value}\nMobile: ${$("phone").value}\nAddress: ${$("addr").value}`;
+const t=`New AARVIKA order\n${bag.map(x=>`- ${PRODUCTS[x.i][0]} (${x.size}) ${rs(PRODUCTS[x.i][1])}${photo(x.i)?"\n  Photo: "+photo(x.i):""}`).join("\n")}\nTotal: ${rs(total())}\nName: ${$("name").value}\nMobile: ${$("phone").value}\nEmail: ${$("email").value}\nAddress: ${$("addr").value}\nShop email: harihari23478@gmail.com${CASHFREE_LINK?"\nPay "+rs(total())+" by Cashfree: "+CASHFREE_LINK:"\nPlease send me the payment link."}`;
 window.open("https://wa.me/"+WHATSAPP+"?text="+encodeURIComponent(t),"_blank")};
 $("pay").textContent="Place order";
 $("pay").onclick=async()=>{
@@ -132,13 +139,17 @@ document.querySelectorAll(".p").forEach((el,i)=>el.hidden=b.textContent!=="All"&
 // Live Shopify products (needs SHOP and TOKEN)
 const clean=t=>String(t).replace(/[<>"`]/g,"");
 async function live(){
-if(!SHOP||!TOKEN)return;
+if(!SHOP)return;
 $("grid").innerHTML="<p>Loading products…</p>";
 try{
-const r=await fetch("https://"+SHOP+"/api/2026-10/graphql.json",{method:"POST",
-headers:{"Content-Type":"application/json","X-Shopify-Storefront-Access-Token":TOKEN},
-body:JSON.stringify({query:"{products(first:50){nodes{title images(first:6){nodes{url}} variants(first:100){nodes{id availableForSale price{amount} selectedOptions{name value}}}}}}"})});
-const list=(await r.json()).data.products.nodes;
+const headers={"Content-Type":"application/json"};
+if(TOKEN)headers["X-Shopify-Storefront-Access-Token"]=TOKEN;
+const list=[];let after=null;
+do{const r=await fetch("https://"+SHOP+"/api/2026-10/graphql.json",{method:"POST",headers,
+body:JSON.stringify({variables:{after},query:"query($after:String){products(first:4,after:$after){pageInfo{hasNextPage endCursor} nodes{title images(first:4){nodes{url}} variants(first:30){nodes{id availableForSale price{amount} selectedOptions{name value}}}}}}"})});
+const j=await r.json();if(!j.data||j.errors)throw Error(j.errors?j.errors[0].message:r.status);
+const page=j.data.products;list.push(...page.nodes);after=page.pageInfo.hasNextPage?page.pageInfo.endCursor:null}while(after&&list.length<48);
+if(!list.length){$("grid").innerHTML="<p>No products yet. Please check back soon.</p>";PRODUCTS.length=0;bag.length=0;draw();return}
 bag.length=0;PRODUCTS.length=0;COLOURS.length=0;MEDIA.length=0;
 for(const k in VARIANTS)delete VARIANTS[k];
 $("grid").innerHTML=list.map((p,i)=>{
@@ -152,6 +163,7 @@ const opts=a=>a.map(x=>`<option>${x}</option>`).join("");
 return `<article class="p"><div class="swatch" style="background:#ddd center/cover url('${imgs[0]||""}')"></div><h3>${name}</h3><div>${rs(price)}</div><select id="s${i}" aria-label="Size">${opts([...sizes])}</select><select id="c${i}" aria-label="Colour">${ok.length?opts([...cols]):'<option value="">Sold out</option>'}</select><button onclick="add(${i})" ${ok.length?"":"disabled"}>${ok.length?"Add to bag":"Sold out"}</button></article>`}).join("");
 document.querySelectorAll(".p").forEach((el,i)=>el.querySelectorAll(".swatch,h3").forEach(t=>t.onclick=()=>show(i)));
 draw()}
-catch(e){$("grid").innerHTML="<p>Products couldn’t load. Please refresh.</p>"}}
+catch(e){$("grid").innerHTML="<p>Products couldn’t load. "+clean(e.message)+"</p>"}}
+if(!LAUNCHED)$("pay").hidden=true;
 live();
 </script></body></html>
