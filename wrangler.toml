@@ -8,4 +8,4 @@ directory = "./public"
 [[d1_databases]]
 binding = "DB"
 database_name = "aarvika"
-database_id = "PASTE_YOUR_D1_ID"
+database_id = "aarvika-women-s-boutique"
