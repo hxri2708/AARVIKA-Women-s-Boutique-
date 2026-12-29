@@ -2,18 +2,27 @@ const API='2026-10', CF_VER='2025-01-01';
 const json=(d,s=200)=>Response.json(d,{status:s});
 const cfBase=e=>e.CASHFREE_ENV==='production'?'https://api.cashfree.com/pg':'https://sandbox.cashfree.com/pg';
 
+const shop=e=>String(e.SHOPIFY_DOMAIN||'').trim().replace(/^https?:\/\//,'').replace(/\/.*$/,'');
+// Sandbox-only connection check. Never returns secret values.
+async function health(e){
+  const run=async f=>{try{await f();return 'OK';}catch(x){return x.message;}};
+  return{mode:e.CASHFREE_ENV||'missing (using sandbox)',shopDomain:shop(e)||'missing',
+    shopify:await run(()=>store(e,'{shop{name}}')),
+    database:await run(()=>e.DB.prepare('SELECT id,channel,amount,customer,items,status,shopify,created FROM orders LIMIT 1').all()),
+    cashfree:await run(async()=>{const r=await fetch(cfBase(e)+'/orders/health_check_none',{headers:{'x-api-version':CF_VER,'x-client-id':String(e.CASHFREE_APP_ID||'').trim(),'x-client-secret':String(e.CASHFREE_SECRET_KEY||'').trim()}});if(r.status!==404)throw new Error(r.status+' '+(await r.text()).slice(0,150));})};
+}
 async function gql(url,headers,query,variables){
   const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json',...headers},body:JSON.stringify({query,variables})});
   const d=await r.json(); if(!r.ok||d.errors) throw new Error('Shopify: '+JSON.stringify(d.errors||r.status)); return d.data;
 }
-const store=(e,q,v)=>gql(`https://${e.SHOPIFY_DOMAIN}/api/${API}/graphql.json`,{'X-Shopify-Storefront-Access-Token':e.SHOPIFY_STOREFRONT_TOKEN},q,v);
+const store=(e,q,v)=>gql(`https://${shop(e)}/api/${API}/graphql.json`,{'X-Shopify-Storefront-Access-Token':e.SHOPIFY_STOREFRONT_TOKEN},q,v);
 async function admin(e,q,v){
   let t=e.SHOPIFY_ADMIN_TOKEN;
-  if(!t){const r=await fetch(`https://${e.SHOPIFY_DOMAIN}/admin/oauth/access_token`,{method:'POST',body:new URLSearchParams({grant_type:'client_credentials',client_id:e.SHOPIFY_CLIENT_ID,client_secret:e.SHOPIFY_CLIENT_SECRET})});t=(await r.json()).access_token;}
-  return gql(`https://${e.SHOPIFY_DOMAIN}/admin/api/${API}/graphql.json`,{'X-Shopify-Access-Token':t},q,v);
+  if(!t){const r=await fetch(`https://${shop(e)}/admin/oauth/access_token`,{method:'POST',body:new URLSearchParams({grant_type:'client_credentials',client_id:e.SHOPIFY_CLIENT_ID,client_secret:e.SHOPIFY_CLIENT_SECRET})});t=(await r.json()).access_token;}
+  return gql(`https://${shop(e)}/admin/api/${API}/graphql.json`,{'X-Shopify-Access-Token':t},q,v);
 }
 async function cashfree(e,path,body){
-  const r=await fetch(cfBase(e)+path,{method:body?'POST':'GET',headers:{'content-type':'application/json','x-api-version':CF_VER,'x-client-id':e.CASHFREE_APP_ID,'x-client-secret':e.CASHFREE_SECRET_KEY},body:body&&JSON.stringify(body)});
+  const r=await fetch(cfBase(e)+path,{method:body?'POST':'GET',headers:{'content-type':'application/json','x-api-version':CF_VER,'x-client-id':String(e.CASHFREE_APP_ID||'').trim(),'x-client-secret':String(e.CASHFREE_SECRET_KEY||'').trim()},body:body&&JSON.stringify(body)});
   const d=await r.json(); if(!r.ok) throw new Error('Cashfree: '+d.message); return d;
 }
 async function products(e){
@@ -117,6 +126,7 @@ load();
 export default{async fetch(req,env){
   const url=new URL(req.url), path=url.pathname, post=req.method==='POST';
   try{
+    if(path==='/api/health'&&env.CASHFREE_ENV!=='production') return json(await health(env));
     if(path==='/api/products') return json(await products(env));
     if(path==='/api/checkout'&&post){
       const {items,customer}=await req.json(), o=await createOrder(env,'website',items,customer);
