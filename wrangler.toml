@@ -9,3 +9,5 @@ directory = "./public"
 binding = "DB"
 database_name = "aarvika"
 database_id = "8f2bcb89-8937-48db-adf9-72996d1b0579"
+[ai]
+binding = "AI"
