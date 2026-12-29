@@ -143,5 +143,5 @@ export default{async fetch(req,env){
       }
     }
     return new Response('Not found',{status:404});
-  }catch(err){console.error(err.message);return json({error:/^(Check|Invalid|An item)/.test(err.message)?err.message:'Something went wrong. Please try again.'},400);}
+  }catch(err){console.error(err.message);return json({error:/^(Check|Invalid|An item)/.test(err.message)||env.CASHFREE_ENV!=='production'?err.message:'Something went wrong. Please try again.'},400);}
 }};
