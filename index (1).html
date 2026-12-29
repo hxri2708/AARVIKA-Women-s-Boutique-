@@ -1,0 +1,88 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AARVIKA – Elegance in Every Thread</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
+<style>
+:root{--ivory:#FBF7EF;--champagne:#EADFC8;--ink:#14100D;--gold:#9A7832}
+*{box-sizing:border-box}body{margin:0;background:var(--ivory);color:var(--ink);font:300 16px/1.6 Jost,sans-serif}
+h1,h2,h3,.logo{font-family:'Cormorant Garamond',serif;font-weight:400;line-height:1.15}a{color:inherit;text-decoration:none}
+header{position:sticky;top:0;background:var(--ivory);border-bottom:1px solid var(--champagne);padding:10px 16px;z-index:2}
+.top{display:flex;justify-content:space-between;align-items:center}.logo{font-size:28px;letter-spacing:.3em}
+nav{display:flex;gap:18px;overflow-x:auto;white-space:nowrap;padding-top:6px;font-size:14px}
+main{max-width:1200px;margin:auto;padding:16px;min-height:70vh}
+.hero{background:var(--champagne) center/cover;min-height:70vh;display:flex;flex-direction:column;justify-content:flex-end;padding:28px}
+.hero div{background:var(--ivory);padding:20px;max-width:440px}.hero h1{font-size:40px;margin:0 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.card img{width:100%;aspect-ratio:3/4;object-fit:cover;transition:opacity .3s}.card:hover img{opacity:.85}
+.btn,button{display:inline-block;background:var(--ink);color:var(--ivory);border:1px solid var(--ink);padding:12px 22px;font:inherit;cursor:pointer;margin:6px 0}
+.alt{background:none;color:var(--ink);border-color:var(--gold)}
+input,select{width:100%;padding:12px;margin:5px 0;border:1px solid var(--champagne);background:#fff;font:inherit}
+.gallery{display:flex;overflow-x:auto;gap:8px;scroll-snap-type:x mandatory}.gallery img{width:85%;max-width:420px;scroll-snap-align:start}
+s{opacity:.5}footer{background:var(--ink);color:var(--champagne);padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px}
+</style></head><body>
+<header><div class="top"><a class="logo" href="#">AARVIKA</a><a href="#cart" id="bag">Bag (0)</a></div>
+<nav><a href="#shop">Shop all</a><a href="#new">New arrivals</a><a href="#c/kurtis">Kurtis</a><a href="#c/chudidhar-sets">Chudidhar sets</a><a href="#c/sarees">Sarees</a><a href="#c/dresses">Dresses</a><a href="#c/co-ord-sets">Co-ord sets</a></nav>
+<input id="search" type="search" placeholder="Search the collection" aria-label="Search"></header>
+<main id="app">Loading the collection…</main>
+<footer><span class="logo">AARVIKA</span><span>Elegance in Every Thread</span><a href="#about">About us</a><a href="#contact">Contact us</a><a href="#privacy">Privacy policy</a><a href="#shipping">Shipping and returns</a></footer>
+<script>
+const $=s=>document.querySelector(s), app=$('#app');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let P=[], cart=JSON.parse(localStorage.cart||'[]');
+const save=()=>{localStorage.cart=JSON.stringify(cart);$('#bag').textContent=`Bag (${cart.reduce((s,i)=>s+i.qty,0)})`};
+const rs=n=>'₹'+(+n).toLocaleString('en-IN');
+const price=v=>rs(v.price.amount)+(+v.compareAtPrice?.amount>+v.price.amount?` <s>${rs(v.compareAtPrice.amount)}</s>`:'');
+const img=p=>esc(p.images.nodes[0]?.url||'');
+const grid=l=>l.length?`<div class="grid">${l.map(p=>`<a class="card" href="#p/${p.handle}"><img loading="lazy" src="${img(p)}" alt="${esc(p.title)}"><h3>${esc(p.title)}</h3>${price(p.variants.nodes[0])}</a>`).join('')}</div>`:'<p>No pieces here yet. <a href="#shop">Shop all</a></p>';
+const inC=h=>P.filter(p=>p.collections.nodes.some(c=>c.handle===h));
+const TEXT={about:['About us','AARVIKA – Elegance in Every Thread. Women’s clothing: kurtis, chudidhar sets, sarees, dresses and co-ord sets.'],
+contact:['Contact us','WhatsApp: <a href="https://wa.me/918300312814">+91 83003 12814</a>'],
+privacy:['Privacy policy','We collect your name, phone and delivery address to fulfil your order. Payments are processed by Cashfree; we do not store card or bank details. Order data is held with Cloudflare and Shopify. Contact us on WhatsApp to request correction or deletion.'],
+shipping:['Shipping and return policy','Please message us on WhatsApp for delivery times, charges, returns and exchanges before ordering.']};
+function product(p){
+  const vs=p.variants.nodes, names=vs[0].selectedOptions.map(o=>o.name);
+  app.innerHTML=`<div class="gallery">${p.images.nodes.map(i=>`<img src="${esc(i.url)}" alt="${esc(p.title)}">`).join('')}</div><h1>${esc(p.title)}</h1><p id="pr"></p>
+  ${names.map((n,i)=>`<label>${esc(n)}<select data-i="${i}">${[...new Set(vs.map(v=>v.selectedOptions[i].value))].map(x=>`<option>${esc(x)}</option>`).join('')}</select></label>`).join('')}
+  <label>Quantity<input id="qty" type="number" min="1" max="10" value="1"></label><button id="add">Add to bag</button> <a class="btn alt" id="wa" target="_blank">ORDER ON WHATSAPP</a><div>${p.descriptionHtml}</div>`;
+  let v; const qty=()=>Math.min(10,Math.max(1,parseInt($('#qty').value)||1));
+  const update=()=>{const sel=[...app.querySelectorAll('select')].map(s=>s.value);v=vs.find(v=>v.selectedOptions.every((o,i)=>o.value===sel[i]));
+    $('#pr').innerHTML=v?price(v)+(v.sku?` <small>SKU ${esc(v.sku)}</small>`:''):'This combination is unavailable';
+    $('#add').disabled=!v?.availableForSale;$('#add').textContent=v?.availableForSale?'Add to bag':'Sold out';
+    const msg=`Hello AARVIKA, I would like to order:\n${p.title}\n${(v?.selectedOptions||[]).map(o=>o.name+': '+o.value).join('\n')}\nQuantity: ${qty()}\nPrice: ${v?rs(v.price.amount):'-'}\nImage: ${p.images.nodes[0]?.url||''}\nLink: ${location.href}`;
+    $('#wa').href='https://wa.me/918300312814?text='+encodeURIComponent(msg)};
+  app.oninput=update;update();
+  $('#add').onclick=()=>{const x=cart.find(i=>i.id===v.id);x?x.qty=Math.min(10,x.qty+qty()):cart.push({id:v.id,qty:qty(),name:p.title+' – '+v.selectedOptions.map(o=>o.value).join(' / '),price:+v.price.amount});save();location.hash='cart'};
+}
+function bag(){
+  const total=cart.reduce((s,i)=>s+i.price*i.qty,0);
+  app.innerHTML=`<h1>Your bag</h1>${cart.length?cart.map((i,n)=>`<p>${esc(i.name)} × ${i.qty}, ${rs(i.price*i.qty)} <button class="alt" data-n="${n}">Remove</button></p>`).join('')+`<h3>Total ${rs(total)}</h3><a class="btn" href="#checkout">Checkout</a>`:'<p>Your bag is empty. <a href="#shop">Shop all</a></p>'}`;
+  app.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{cart.splice(b.dataset.n,1);save();bag()});
+}
+function checkout(){
+  if(!cart.length)return bag();
+  app.innerHTML=`<h1>Delivery details</h1><form><input name="name" placeholder="Full name" required><input name="phone" type="tel" placeholder="Mobile number" required><input name="address" placeholder="Address" required><input name="city" placeholder="City" required><input name="pin" inputmode="numeric" pattern="\\d{6}" placeholder="PIN code" required><button>Pay with Cashfree</button><p role="alert"></p></form>`;
+  const f=app.querySelector('form');
+  f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('button');b.disabled=true;
+    try{const r=await(await fetch('/api/checkout',{method:'POST',body:JSON.stringify({items:cart.map(({id,qty})=>({id,qty})),customer:Object.fromEntries(new FormData(f))})})).json();
+      if(r.error)throw Error(r.error);await Cashfree({mode:r.mode}).checkout({paymentSessionId:r.session,redirectTarget:'_self'})}
+    catch(x){f.querySelector('p').textContent=x.message;b.disabled=false}};
+}
+async function order(id){
+  app.innerHTML='<h1>Checking your payment…</h1>';
+  const {status}=await(await fetch('/api/status?id='+encodeURIComponent(id))).json();
+  if(['PAID','SYNC_FAILED','SYNCING'].includes(status)){cart=[];save()}
+  app.innerHTML=`<h1>${({PAID:'Order confirmed',SYNC_FAILED:'Payment received. We will confirm your order shortly.',SYNCING:'Payment received. Confirming your order.',FAILED:'Payment failed. Your bag is saved.',REFUNDED:'Payment refunded'})[status]||'Payment pending'}</h1><p>Reference: ${esc(id)}</p>`;
+}
+function route(){
+  app.oninput=null;scrollTo(0,0);
+  const [r,a]=location.hash.slice(1).split('/');
+  if(r==='p'){const p=P.find(p=>p.handle===a);p?product(p):app.innerHTML=grid([])}
+  else if(r==='cart')bag();else if(r==='checkout')checkout();else if(r==='order')order(a);
+  else if(TEXT[r])app.innerHTML=`<h1>${TEXT[r][0]}</h1><p>${TEXT[r][1]}</p>`;
+  else if(r==='shop'||r==='new'||r==='c')app.innerHTML=`<h1>${r==='new'?'New arrivals':r==='c'?esc(a.replaceAll('-',' ')):'Shop all'}</h1>`+grid(r==='new'?P.slice(0,12):r==='c'?inC(a):P);
+  else{const hero=inC('featured')[0]||P[0];
+    app.innerHTML=`<section class="hero" style="background-image:url('${hero?img(hero):''}')"><div><h1>Elegance in every thread</h1><a class="btn" href="#shop">Shop now</a></div></section><h2>New arrivals</h2>${grid(P.slice(0,8))}<h2>Best sellers</h2>${grid(inC('best-sellers').slice(0,8))}<h2>Featured collection</h2>${grid(inC('featured').slice(0,8))}`}
+}
+$('#search').oninput=e=>{const q=e.target.value.toLowerCase();if(!q)return route();app.oninput=null;app.innerHTML=grid(P.filter(p=>(p.title+p.productType).toLowerCase().includes(q)))};
+save();
+fetch('/api/products').then(r=>r.json()).then(d=>{if(d.error)throw 1;P=d;onhashchange=route;route()}).catch(()=>app.textContent='The collection could not load. Please refresh.');
+</script></body></html>

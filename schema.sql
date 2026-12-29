@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY, channel TEXT, amount REAL, customer TEXT, items TEXT, status TEXT DEFAULT 'PENDING', shopify TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP);
