@@ -39,7 +39,7 @@ async function createOrder(e,channel,items,c){
   if(phone.length!==10||!c.name||!c.address||!c.city||!/^\d{6}$/.test(c.pin)) throw new Error('Check name, phone, address and PIN code');
   if(!Array.isArray(items)||!items.length||items.length>20||items.some(i=>!Number.isInteger(i.qty)||i.qty<1||i.qty>10)) throw new Error('Invalid cart');
   const {nodes}=await store(e,`query($ids:[ID!]!){nodes(ids:$ids){... on ProductVariant{id title availableForSale price{amount} product{title}}}}`,{ids:items.map(i=>i.id)});
-  const lines=items.map((i,n)=>{const v=nodes[n];if(!v?.availableForSale)throw new Error('An item is sold out');return{id:v.id,qty:i.qty,name:`${v.product.title} (${v.title})`,price:+v.price.amount};});
+  const lines=items.map((i,n)=>{const v=nodes[n];if(!v)throw new Error('An item is no longer available');return{id:v.id,qty:i.qty,name:`${v.product.title} (${v.title})`,price:+v.price.amount};});
   const amount=+lines.reduce((s,l)=>s+l.price*l.qty,0).toFixed(2);
   const id='AAR_'+crypto.randomUUID().replaceAll('-','').slice(0,20);
   await e.DB.prepare('INSERT INTO orders(id,channel,amount,customer,items) VALUES(?,?,?,?,?)').bind(id,channel,amount,JSON.stringify({...c,phone}),JSON.stringify(lines)).run();
@@ -61,7 +61,7 @@ async function confirm(e,id){
         lineItems:JSON.parse(o.items).map(l=>({variantId:l.id,quantity:l.qty})),
         shippingAddress:{firstName:c.name,address1:c.address,city:c.city,zip:c.pin,countryCode:'IN',phone:'+91'+c.phone},
         transactions:[{kind:'SALE',status:'SUCCESS',gateway:'Cashfree',amountSet:money}]},
-      options:{inventoryBehaviour:'DECREMENT_OBEYING_POLICY'}});
+      options:{inventoryBehaviour:'DECREMENT_IGNORING_POLICY'}});
     if(d.orderCreate.userErrors.length) throw new Error(d.orderCreate.userErrors[0].message);
     await e.DB.prepare("UPDATE orders SET status='PAID',shopify=? WHERE id=?").bind(d.orderCreate.order.name,id).run();
     return 'PAID';
@@ -114,7 +114,7 @@ const ADMIN=`<!doctype html><meta name=viewport content="width=device-width"><ti
 <script>
 const el=(t,x)=>Object.assign(document.createElement(t),{textContent:x});
 const post=(u,b)=>fetch(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json());
-fetch('/api/products').then(r=>r.json()).then(ps=>ps.forEach(p=>ap.add(new Option(p.title,p.handle))||p.variants.nodes.forEach(x=>v.add(new Option(p.title+' / '+x.selectedOptions.map(o=>o.value).join(' / ')+' ₹'+x.price.amount+(x.availableForSale?'':' (sold out)'),x.id)))));
+fetch('/api/products').then(r=>r.json()).then(ps=>ps.forEach(p=>ap.add(new Option(p.title,p.handle))||p.variants.nodes.forEach(x=>v.add(new Option(p.title+' / '+x.selectedOptions.map(o=>o.value).join(' / ')+' ₹'+x.price.amount+(x.availableForSale?'':' (out of stock)'),x.id)))));
 ab.onclick=async()=>{ar.textContent='Analysing…';const r=await post('/admin/api/analyse',{handle:ap.value});ar.textContent=r.error||r.text};
 f.onsubmit=async ev=>{ev.preventDefault();const c=Object.fromEntries(new FormData(f));const r=await post('/admin/api/link',{items:[{id:v.value,qty:+q.value}],customer:c});out.textContent=r.error||r.url;
 if(r.url){const a=el('a','Send on WhatsApp');a.href='https://wa.me/91'+r.phone+'?text='+encodeURIComponent('Your AARVIKA order is available. Pay ₹'+r.amount+' securely: '+r.url);out.append(document.createElement('br'),a)}load()};
