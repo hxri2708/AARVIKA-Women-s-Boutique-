@@ -127,6 +127,14 @@ export default{async fetch(req,env){
   const url=new URL(req.url), path=url.pathname, post=req.method==='POST';
   try{
     if(path==='/api/health'&&env.CASHFREE_ENV!=='production') return json(await health(env));
+    if(path==='/api/reviews'){
+      await env.DB.prepare('CREATE TABLE IF NOT EXISTS reviews(id INTEGER PRIMARY KEY, handle TEXT, name TEXT, rating INTEGER, text TEXT, approved INTEGER DEFAULT 0, created TEXT DEFAULT CURRENT_TIMESTAMP)').run();
+      if(!post) return json((await env.DB.prepare('SELECT handle,name,rating,text FROM reviews WHERE approved=1 ORDER BY id DESC LIMIT 500').all()).results);
+      const r=await req.json(), name=String(r.name||'').trim().slice(0,60), text=String(r.text||'').trim().slice(0,600), rating=+r.rating;
+      if(!name||!text||!Number.isInteger(rating)||rating<1||rating>5) throw new Error('Check name, rating and review');
+      await env.DB.prepare('INSERT INTO reviews(handle,name,rating,text) VALUES(?,?,?,?)').bind(String(r.handle||'').slice(0,200),name,rating,text).run();
+      return json({ok:true});
+    }
     if(path==='/api/products') return json(await products(env));
     if(path==='/api/checkout'&&post){
       const {items,customer}=await req.json(), o=await createOrder(env,'website',items,customer);
