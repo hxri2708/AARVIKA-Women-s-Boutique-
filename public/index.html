@@ -18,39 +18,44 @@ nav{display:flex;gap:18px;overflow-x:auto;white-space:nowrap;text-transform:uppe
 .btn,button:not(.ic):not(.dot){display:inline-block;background:var(--ink);color:#fff;border:1px solid var(--ink);padding:13px 24px;font:400 12px Jost;text-transform:uppercase;cursor:pointer;margin-top:8px}
 .alt{background:none!important;color:var(--ink)!important}input,select,textarea{width:100%;padding:12px;margin:5px 0;border:1px solid var(--line);border-radius:0;background:#fff;font:inherit}
 .gallery{display:flex;overflow-x:auto;scroll-snap-type:x mandatory}.gallery img{width:100%;max-width:560px;flex:none;scroll-snap-align:start}
-s{opacity:.5}footer{border-top:1px solid var(--line);margin-top:40px;padding:28px 12px;display:flex;flex-wrap:wrap;gap:16px;text-transform:uppercase;font-size:12px}
+s{opacity:.5}.off{color:var(--gold);font-weight:500;font-size:12px}.ship{text-align:center;font-size:12px;color:var(--gold)}footer{border-top:1px solid var(--line);margin-top:40px;padding:28px 12px;display:flex;flex-wrap:wrap;gap:16px;text-transform:uppercase;font-size:12px}
 </style></head><body>
-<header><div class="top"><a class="logo" href="#">AARVIKA</a><span class="icons"><a href="#saved" aria-label="Saved"><svg viewBox="0 0 24 24"><path d="M12 20S3 14.500 3 8.500C3 4 9 3 12 7c3-4 9-3 9 1.500C21 14.500 12 20 12 20z"/></svg></a><a href="#cart" aria-label="Cart"><svg viewBox="0 0 24 24"><path d="M2 3h3l2.5 12h11L21 7H6M9 20h.1M17 20h.1"/></svg> <span id="count">0</span></a></span></div>
-<nav><a href="#shop">Shop all</a><a href="#new">New arrivals</a><a href="#c/kurtis">Kurtis</a><a href="#c/chudidhar-sets">Chudidhar sets</a><a href="#c/sarees">Sarees</a><a href="#c/dresses">Dresses</a><a href="#c/co-ord-sets">Co-ord sets</a><a href="#custom">Custom order</a></nav>
+<header><div class="ship">Free shipping on all orders</div><div class="top"><a class="logo" href="#">AARVIKA</a><span class="icons"><a href="#saved" aria-label="Saved"><svg viewBox="0 0 24 24"><path d="M12 20S3 14.500 3 8.500C3 4 9 3 12 7c3-4 9-3 9 1.500C21 14.500 12 20 12 20z"/></svg></a><a href="#cart" aria-label="Cart"><svg viewBox="0 0 24 24"><path d="M2 3h3l2.5 12h11L21 7H6M9 20h.1M17 20h.1"/></svg> <span id="count">0</span></a></span></div>
+<nav><a href="#shop">Shop all</a><a href="#new">New arrivals</a><a href="#c/kurtis">Kurtis</a><a href="#c/chudidhar-sets">Chudidhar sets</a><a href="#c/sarees">Sarees</a><a href="#c/dresses">Dresses</a><a href="#c/co-ord-sets">Co-ord sets</a><a href="#custom">Custom order</a><a href="#feedback">Feedback</a></nav>
 <input id="search" type="search" placeholder="Search the collection" aria-label="Search"></header>
 <main id="app">Loading the collection…</main>
 <footer><span class="logo">AARVIKA</span><span>Elegance in Every Thread</span><a href="#about">About us</a><a href="#contact">Contact us</a><a href="#privacy">Privacy policy</a><a href="#shipping">Shipping and returns</a></footer>
 <script>
 const $=s=>document.querySelector(s), app=$('#app');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-let P=[], cart=JSON.parse(localStorage.cart||'[]');
+let R=[], P=[], cart=JSON.parse(localStorage.cart||'[]');
 const save=()=>{localStorage.cart=JSON.stringify(cart);$('#count').textContent=cart.reduce((s,i)=>s+i.qty,0)};
 const rs=n=>'₹'+(+n).toLocaleString('en-IN');
-const price=v=>rs(v.price.amount)+(+v.compareAtPrice?.amount>+v.price.amount?` <s>${rs(v.compareAtPrice.amount)}</s>`:'');
+const price=v=>rs(v.price.amount)+(+v.compareAtPrice?.amount>+v.price.amount?` <s>${rs(v.compareAtPrice.amount)}</s> <b class="off">${Math.round(100-v.price.amount/v.compareAtPrice.amount*100)}% off</b>`:'');
+const stars=h=>{const l=R.filter(r=>r.handle===h);return l.length?`<small>★ ${(l.reduce((s,r)=>s+r.rating,0)/l.length).toFixed(1)} (${l.length})</small>`:''};
+const reviews=h=>`<div><h2>${h?'Ratings and reviews':'Your feedback'}</h2>${stars(h)}${R.filter(r=>r.handle===h).map(r=>`<p>${'★'.repeat(r.rating)} <b>${esc(r.name)}</b><br>${esc(r.text)}</p>`).join('')||'<p>No reviews yet.</p>'}
+<form class="rv" data-h="${h}"><input name="name" placeholder="Your name" maxlength="60" required><input name="rating" type="number" min="1" max="5" placeholder="Rating (1 to 5)" required><textarea name="text" placeholder="Your review" maxlength="600" required></textarea><button>Submit</button><p role="status"></p></form></div>`;
+app.onsubmit=async e=>{const f=e.target;if(!f.matches('.rv'))return;e.preventDefault();const out=f.querySelector('p');
+  try{const r=await(await fetch('/api/reviews',{method:'POST',body:JSON.stringify({...Object.fromEntries(new FormData(f)),handle:f.dataset.h})})).json();if(r.error)throw Error(r.error);f.reset();out.textContent='Thank you. It will appear after approval.'}catch(x){out.textContent=x.message}};
 const img=p=>esc(p.images.nodes[0]?.url||'');
 let saved=JSON.parse(localStorage.saved||'[]');
 const icons=h=>`<span><button class="ic ${saved.includes(h)?'on':''}" data-save="${h}" aria-label="Save"><svg viewBox="0 0 24 24"><path d="M12 20S3 14.500 3 8.500C3 4 9 3 12 7c3-4 9-3 9 1.500C21 14.500 12 20 12 20z"/></svg></button><button class="ic" data-share="${h}" aria-label="Share"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 12v9h14v-9"/></svg></button></span>`;
 const colours=p=>[...new Set(p.variants.nodes.flatMap(v=>v.selectedOptions.filter(o=>/colou?r/i.test(o.name)).map(o=>o.value)))];
 const dots=p=>colours(p).map(c=>{const k=c.replace(/\s/g,'').toLowerCase();return CSS.supports('color',k)?`<button class="dot" style="background:${k}" data-col="${esc(c)}" title="${esc(c)}" aria-label="${esc(c)}"></button>`:`<small>${esc(c)} </small>`}).join('');
 const addItem=(p,v,n)=>{const x=cart.find(i=>i.id===v.id);x?x.qty=Math.min(10,x.qty+n):cart.push({id:v.id,qty:n,name:p.title+' – '+v.selectedOptions.map(o=>o.value).join(' / '),price:+v.price.amount});save()};
-const grid=l=>l.length?`<div class="grid">${l.map(p=>`<div class="card"><a href="#p/${p.handle}"><img loading="lazy" src="${img(p)}" alt="${esc(p.title)}"></a><div class="info"><h3>${esc(p.title)}</h3><div class="row"><span>${price(p.variants.nodes[0])}</span>${icons(p.handle)}</div><div class="row"><span>${dots(p)}</span><button class="ic" data-add="${p.handle}" aria-label="Add to cart"><svg viewBox="0 0 24 24"><path d="M2 3h3l2.5 12h11L21 7H6M9 20h.1M17 20h.1"/></svg>+</button></div></div></div>`).join('')}</div>`:'<p>No pieces here yet.</p>';
+const grid=l=>l.length?`<div class="grid">${l.map(p=>`<div class="card"><a href="#p/${p.handle}"><img loading="lazy" src="${img(p)}" alt="${esc(p.title)}"></a><div class="info"><h3>${esc(p.title)}</h3>${stars(p.handle)}<div class="row"><span>${price(p.variants.nodes[0])}</span>${icons(p.handle)}</div><div class="row"><span>${dots(p)}</span><button class="ic" data-add="${p.handle}" aria-label="Add to cart"><svg viewBox="0 0 24 24"><path d="M2 3h3l2.5 12h11L21 7H6M9 20h.1M17 20h.1"/></svg>+</button></div></div></div>`).join('')}</div>`:'<p>No pieces here yet.</p>';
 const inC=h=>P.filter(p=>p.collections.nodes.some(c=>c.handle===h));
 const TEXT={about:['About us','AARVIKA – Elegance in Every Thread. Women’s clothing: kurtis, chudidhar sets, sarees, dresses and co-ord sets.'],
 contact:['Contact us','WhatsApp: <a href="https://wa.me/918300312814">+91 83003 12814</a>'],
 privacy:['Privacy policy','We collect your name, phone, email and delivery address to fulfil your order. Payments are processed by Cashfree; we do not store card or bank details. Order data is held with Cloudflare and Shopify. Contact us on WhatsApp to request correction or deletion.'],
-shipping:['Shipping and return policy','Please message us on WhatsApp for delivery times, charges, returns and exchanges before ordering.']};
+shipping:['Shipping and return policy','Free shipping on all orders. Please message us on WhatsApp for delivery times, returns and exchanges before ordering.']};
 function product(p){
   const vs=p.variants.nodes, names=vs[0].selectedOptions.map(o=>o.name);
   app.innerHTML=`<div class="gallery">${p.images.nodes.map(i=>`<img src="${esc(i.url)}" alt="${esc(p.title)}">`).join('')}</div><h1>${esc(p.title)}</h1><div class="row">${icons(p.handle)}<span>${dots(p)}</span></div><p id="pr"></p>
   ${names.map((n,i)=>`<label>${esc(n)}<select data-i="${i}">${[...new Set(vs.map(v=>v.selectedOptions[i].value))].map(x=>`<option>${esc(x)}</option>`).join('')}</select></label>`).join('')}
-  <label>Quantity<input id="qty" type="number" min="1" max="10" value="1"></label><button id="add">Add to cart</button> <button id="buy">Buy now</button> <a class="btn alt" id="wa" target="_blank">ORDER ON WHATSAPP</a><div>${p.descriptionHtml}</div>`;
+  <label>Quantity<input id="qty" type="number" min="1" max="10" value="1"></label><button id="add">Add to cart</button> <button id="buy">Buy now</button> <a class="btn alt" id="wa" target="_blank">ORDER ON WHATSAPP</a><div><b>Free shipping</b></div><div>${p.descriptionHtml}</div>${reviews(p.handle)}`;
   let v; const qty=()=>Math.min(10,Math.max(1,parseInt($('#qty').value)||1));
-  const update=()=>{const sel=[...app.querySelectorAll('select')].map(s=>s.value);v=vs.find(v=>v.selectedOptions.every((o,i)=>o.value===sel[i]));
+  const update=()=>{const sel=[...app.querySelectorAll('select[data-i]')].map(s=>s.value);v=vs.find(v=>v.selectedOptions.every((o,i)=>o.value===sel[i]));
     $('#pr').innerHTML=v?price(v)+(v.sku?` <small>SKU ${esc(v.sku)}</small>`:''):'This combination is unavailable';
     $('#add').disabled=$('#buy').disabled=!v;
     const msg=`Hello AARVIKA, I would like to order:\n${p.title}\n${(v?.selectedOptions||[]).map(o=>o.name+': '+o.value).join('\n')}\nQuantity: ${qty()}\nPrice: ${v?rs(v.price.amount):'-'}\nImage: ${p.images.nodes[0]?.url||''}\nLink: ${location.href}`;
@@ -95,7 +100,7 @@ function route(){
   app.oninput=null;scrollTo(0,0);
   const [r,a]=location.hash.slice(1).split('/');
   if(r==='p'){const p=P.find(p=>p.handle===a);p?product(p):app.innerHTML=grid([])}
-  else if(r==='cart')bag();else if(r==='checkout')checkout();else if(r==='order')order(a);else if(r==='custom')custom();
+  else if(r==='cart')bag();else if(r==='checkout')checkout();else if(r==='order')order(a);else if(r==='custom')custom();else if(r==='feedback')app.innerHTML=reviews('');
   else if(r==='saved')app.innerHTML='<h1>Saved</h1>'+grid(P.filter(p=>saved.includes(p.handle)));
   else if(TEXT[r])app.innerHTML=`<h1>${TEXT[r][0]}</h1><p>${TEXT[r][1]}</p>`;
   else if(r==='shop'||r==='new'||r==='c')app.innerHTML=`<h1>${r==='new'?'New arrivals':r==='c'?esc(a.replaceAll('-',' ')):'Shop all'}</h1>`+grid(r==='new'?P.slice(0,12):r==='c'?inC(a):P);
@@ -104,5 +109,5 @@ function route(){
 }
 $('#search').oninput=e=>{const q=e.target.value.toLowerCase();if(!q)return route();app.oninput=null;app.innerHTML=grid(P.filter(p=>(p.title+p.productType).toLowerCase().includes(q)))};
 save();
-fetch('/api/products').then(r=>r.json()).then(d=>{if(d.error)throw 1;P=d;onhashchange=route;route()}).catch(()=>{onhashchange=route;route();app.insertAdjacentHTML('afterbegin','<p>The collection could not load. Please refresh.</p>')});
+Promise.all([fetch('/api/products').then(r=>r.json()),fetch('/api/reviews').then(r=>r.json()).catch(()=>[])]).then(([d,v])=>{if(d.error)throw 1;P=d;R=Array.isArray(v)?v:[];onhashchange=route;route()}).catch(()=>{onhashchange=route;route();app.insertAdjacentHTML('afterbegin','<p>The collection could not load. Please refresh.</p>')});
 </script></body></html>
